@@ -80,6 +80,40 @@ export type Notification = {
   createdAt: string;
 };
 
+export type DoctorSchedule = {
+  id: number;
+  doctorName: string;
+  department: string;
+  scheduleDate: string;
+  startTime: string;
+  endTime: string;
+  status: string;
+};
+
+export type VisitNote = {
+  id: number;
+  patientName: string;
+  patientEmail: string;
+  doctorName: string;
+  appointmentId: number | null;
+  diagnosis: string;
+  note: string;
+  followUpDate: string | null;
+  createdAt: string;
+};
+
+export type Prescription = {
+  id: number;
+  patientName: string;
+  patientEmail: string;
+  doctorName: string;
+  medication: string;
+  dosage: string;
+  instructions: string | null;
+  status: string;
+  createdAt: string;
+};
+
 export type ApiError = Error & { status?: number };
 
 export async function apiFetch<T>(
@@ -96,6 +130,27 @@ export async function apiFetch<T>(
 
   if (!response.ok) {
     const error = new Error(body.error || "Request failed.") as ApiError;
+    error.status = response.status;
+    throw error;
+  }
+
+  return body as T;
+}
+
+export async function apiUpload<T>(
+  path: string,
+  formData: FormData,
+  token: string,
+): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData,
+  });
+  const body = await response.json().catch(() => ({ error: "The server returned an invalid response." }));
+
+  if (!response.ok) {
+    const error = new Error(body.error || "Upload failed.") as ApiError;
     error.status = response.status;
     throw error;
   }

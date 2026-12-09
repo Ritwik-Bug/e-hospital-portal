@@ -598,6 +598,232 @@ app.get(
   },
 );
 
+app.get(
+  "/api/admin/schedules",
+  requireAuth,
+  requireRole("admin", "doctor"),
+  (request, response) => {
+    const schedules = request.userRole === "doctor"
+      ? db.prepare(`
+          SELECT s.id, u.full_name AS doctorName, s.department,
+            s.schedule_date AS scheduleDate, s.start_time AS startTime,
+            s.end_time AS endTime, s.status
+          FROM doctor_schedules s
+          JOIN users u ON u.id = s.doctor_id
+          WHERE s.doctor_id = ?
+          ORDER BY s.schedule_date, s.start_time
+        `).all(request.userId)
+      : db.prepare(`
+          SELECT s.id, u.full_name AS doctorName, s.department,
+            s.schedule_date AS scheduleDate, s.start_time AS startTime,
+            s.end_time AS endTime, s.status
+          FROM doctor_schedules s
+          JOIN users u ON u.id = s.doctor_id
+          ORDER BY s.schedule_date, s.start_time
+        `).all();
+    response.json({ schedules });
+  },
+);
+
+app.post(
+  "/api/admin/schedules",
+  requireAuth,
+  requireRole("admin", "doctor"),
+  (request, response) => {
+    const department = String(request.body.department || "").trim();
+    const scheduleDate = String(request.body.scheduleDate || "").trim();
+    const startTime = String(request.body.startTime || "").trim();
+    const endTime = String(request.body.endTime || "").trim();
+    const doctorEmail = normalizeEmail(request.body.doctorEmail);
+    const doctor = request.userRole === "doctor"
+      ? db.prepare("SELECT id FROM users WHERE id = ?").get(request.userId)
+      : db.prepare("SELECT id FROM users WHERE email = ? AND role = 'doctor'").get(doctorEmail);
+
+    if (!doctor || !department || !scheduleDate || !startTime || !endTime || startTime >= endTime) {
+      response.status(400).json({
+        error: "A valid doctor, department, date and start/end time are required.",
+      });
+      return;
+    }
+
+    const result = db.prepare(`
+      INSERT INTO doctor_schedules (
+        doctor_id, department, schedule_date, start_time, end_time
+      )
+      VALUES (?, ?, ?, ?, ?)
+    `).run(doctor.id, department, scheduleDate, startTime, endTime);
+    logAudit(request.userId, "create-schedule", "schedule", result.lastInsertRowid, department);
+    response.status(201).json({ message: "Doctor schedule created." });
+  },
+);
+
+app.patch(
+  "/api/admin/schedules/:id",
+  requireAuth,
+  requireRole("admin", "doctor"),
+  (request, response) => {
+    const status = String(request.body.status || "").trim();
+    if (!["available", "unavailable", "completed"].includes(status)) {
+      response.status(400).json({ error: "Choose a valid schedule status." });
+      return;
+    }
+    const schedule = request.userRole === "doctor"
+      ? db.prepare("SELECT * FROM doctor_schedules WHERE id = ? AND doctor_id = ?")
+        .get(request.params.id, request.userId)
+      : db.prepare("SELECT * FROM doctor_schedules WHERE id = ?").get(request.params.id);
+    if (!schedule) {
+      response.status(404).json({ error: "Schedule not found." });
+      return;
+    }
+
+    db.prepare("UPDATE doctor_schedules SET status = ? WHERE id = ?").run(status, schedule.id);
+    logAudit(request.userId, "update-schedule", "schedule", schedule.id, status);
+    response.json({ message: "Schedule updated." });
+  },
+);
+
+app.get(
+  "/api/admin/visit-notes",
+  requireAuth,
+  requireRole("admin", "doctor"),
+  (request, response) => {
+    const notes = request.userRole === "doctor"
+      ? db.prepare(`
+          SELECT v.id, p.full_name AS patientName, p.email AS patientEmail,
+            d.full_name AS doctorName, v.appointment_id AS appointmentId,
+            v.diagnosis, v.note, v.follow_up_date AS followUpDate, v.created_at AS createdAt
+          FROM visit_notes v
+          JOIN users p ON p.id = v.patient_id
+          JOIN users d ON d.id = v.doctor_id
+          WHERE v.doctor_id = ?
+          ORDER BY v.created_at DESC
+        `).all(request.userId)
+      : db.prepare(`
+          SELECT v.id, p.full_name AS patientName, p.email AS patientEmail,
+            d.full_name AS doctorName, v.appointment_id AS appointmentId,
+            v.diagnosis, v.note, v.follow_up_date AS followUpDate, v.created_at AS createdAt
+          FROM visit_notes v
+          JOIN users p ON p.id = v.patient_id
+          JOIN users d ON d.id = v.doctor_id
+          ORDER BY v.created_at DESC
+        `).all();
+    response.json({ notes });
+  },
+);
+
+app.post(
+  "/api/admin/visit-notes",
+  requireAuth,
+  requireRole("admin", "doctor"),
+  (request, response) => {
+    const patientEmail = normalizeEmail(request.body.patientEmail);
+    const diagnosis = String(request.body.diagnosis || "").trim();
+    const note = String(request.body.note || "").trim();
+    const followUpDate = String(request.body.followUpDate || "").trim() || null;
+    const appointmentId = request.body.appointmentId ? Number(request.body.appointmentId) : null;
+    const doctorEmail = normalizeEmail(request.body.doctorEmail);
+    const patient = db.prepare("SELECT id FROM users WHERE email = ? AND role = 'patient'")
+      .get(patientEmail);
+    const doctor = request.userRole === "doctor"
+      ? db.prepare("SELECT id FROM users WHERE id = ?").get(request.userId)
+      : db.prepare("SELECT id FROM users WHERE email = ? AND role = 'doctor'").get(doctorEmail);
+
+    if (!patient || !doctor || !diagnosis || !note) {
+      response.status(400).json({
+        error: "A valid patient, doctor, diagnosis and visit note are required.",
+      });
+      return;
+    }
+
+    if (appointmentId) {
+      const appointment = db.prepare(`
+        SELECT id FROM appointments WHERE id = ? AND user_id = ?
+      `).get(appointmentId, patient.id);
+      if (!appointment) {
+        response.status(400).json({ error: "The appointment does not belong to this patient." });
+        return;
+      }
+    }
+
+    const result = db.prepare(`
+      INSERT INTO visit_notes (
+        patient_id, doctor_id, appointment_id, diagnosis, note, follow_up_date
+      )
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(patient.id, doctor.id, appointmentId, diagnosis, note, followUpDate);
+    notify(patient.id, "email", "New visit note available", `A visit note for ${diagnosis} was added.`);
+    logAudit(request.userId, "create-visit-note", "visit_note", result.lastInsertRowid, diagnosis);
+    response.status(201).json({ message: "Visit note created." });
+  },
+);
+
+app.get(
+  "/api/admin/prescriptions",
+  requireAuth,
+  requireRole("admin", "doctor"),
+  (request, response) => {
+    const prescriptions = request.userRole === "doctor"
+      ? db.prepare(`
+          SELECT p.id, patient.full_name AS patientName, patient.email AS patientEmail,
+            doctor.full_name AS doctorName, p.medication, p.dosage,
+            p.instructions, p.status, p.created_at AS createdAt
+          FROM prescriptions p
+          JOIN users patient ON patient.id = p.patient_id
+          JOIN users doctor ON doctor.id = p.doctor_id
+          WHERE p.doctor_id = ?
+          ORDER BY p.created_at DESC
+        `).all(request.userId)
+      : db.prepare(`
+          SELECT p.id, patient.full_name AS patientName, patient.email AS patientEmail,
+            doctor.full_name AS doctorName, p.medication, p.dosage,
+            p.instructions, p.status, p.created_at AS createdAt
+          FROM prescriptions p
+          JOIN users patient ON patient.id = p.patient_id
+          JOIN users doctor ON doctor.id = p.doctor_id
+          ORDER BY p.created_at DESC
+        `).all();
+    response.json({ prescriptions });
+  },
+);
+
+app.post(
+  "/api/admin/prescriptions",
+  requireAuth,
+  requireRole("admin", "doctor"),
+  (request, response) => {
+    const patientEmail = normalizeEmail(request.body.patientEmail);
+    const medication = String(request.body.medication || "").trim();
+    const dosage = String(request.body.dosage || "").trim();
+    const instructions = String(request.body.instructions || "").trim();
+    const doctorEmail = normalizeEmail(request.body.doctorEmail);
+    const patient = db.prepare("SELECT id FROM users WHERE email = ? AND role = 'patient'")
+      .get(patientEmail);
+    const doctor = request.userRole === "doctor"
+      ? db.prepare("SELECT id FROM users WHERE id = ?").get(request.userId)
+      : db.prepare("SELECT id FROM users WHERE email = ? AND role = 'doctor'").get(doctorEmail);
+
+    if (!patient || !doctor || !medication || !dosage) {
+      response.status(400).json({
+        error: "A valid patient, doctor, medication and dosage are required.",
+      });
+      return;
+    }
+
+    const result = db.prepare(`
+      INSERT INTO prescriptions (patient_id, doctor_id, medication, dosage, instructions)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(patient.id, doctor.id, medication, dosage, instructions);
+    notify(
+      patient.id,
+      "email",
+      "New prescription available",
+      `A prescription for ${medication} has been added.`,
+    );
+    logAudit(request.userId, "create-prescription", "prescription", result.lastInsertRowid, medication);
+    response.status(201).json({ message: "Prescription created." });
+  },
+);
+
 app.use((error, _request, response, _next) => {
   console.error(error);
   response.status(500).json({ error: "Unexpected server error." });

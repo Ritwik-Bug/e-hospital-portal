@@ -286,6 +286,21 @@ footer { padding: 55px 0 25px; color: #76908d; background: #123f3a; }
 .record-form-panel input, .record-form-panel select, .record-form-panel textarea { width: 100%; padding: 11px; border: 1px solid #dce8e6; border-radius: 8px; outline: none; background: white; }
 .record-form-panel .wide { grid-column: 1 / -1; }
 .record-form-panel form button { width: fit-content; }
+.clinical-form { margin-bottom: 22px; }
+.clinical-form form { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+.clinical-form label { display: grid; gap: 6px; color: #587570; font-size: 11px; font-weight: 700; }
+.clinical-form input, .clinical-form textarea { width: 100%; padding: 11px; border: 1px solid #dce8e6; border-radius: 8px; outline: none; background: white; }
+.clinical-form .wide { grid-column: 1 / -1; }
+.clinical-form button { width: fit-content; }
+.clinical-list { display: grid; gap: 10px; }
+.clinical-list article { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px; padding: 14px; border: 1px solid #e3ecea; border-radius: 10px; }
+.clinical-list article > span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; color: var(--teal); background: #e3f5ef; }
+.clinical-list article svg { width: 18px; }
+.clinical-list strong, .clinical-list small { display: block; }
+.clinical-list strong { font-size: 12px; }
+.clinical-list small { margin-top: 4px; color: #829995; font-size: 9px; }
+.clinical-list p { margin: 6px 0; color: #627d79; font-size: 11px; line-height: 1.55; }
+.clinical-list select { padding: 8px; border: 1px solid #dce8e6; border-radius: 7px; background: white; font-size: 10px; }
 .notification-list { display: grid; }
 .notification-list article { display: grid; grid-template-columns: 38px 1fr auto; gap: 12px; padding: 14px 0; border-top: 1px solid #edf3f2; }
 .notification-list article > span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; color: var(--teal); background: #e3f5ef; }
@@ -345,7 +360,7 @@ footer { padding: 55px 0 25px; color: #76908d; background: #123f3a; }
   .admin-shell { display: block; }
   .admin-sidebar { position: static; width: 100%; height: auto; padding: 12px; }
   .admin-brand { display: none; }
-  .admin-sidebar nav { grid-template-columns: repeat(5, 1fr); }
+  .admin-sidebar nav { grid-template-columns: repeat(8, minmax(48px, 1fr)); overflow-x: auto; }
   .admin-sidebar nav button { padding: 10px 5px; }
   .admin-user { display: none; }
   .admin-main { padding: 22px 14px 40px; }
@@ -354,6 +369,10 @@ footer { padding: 55px 0 25px; color: #76908d; background: #123f3a; }
   .stat-grid article { padding: 14px; }
   .admin-panel { padding: 18px; }
   .record-form-panel form { grid-template-columns: 1fr; }
+  .clinical-form form { grid-template-columns: 1fr; }
+  .clinical-form .wide { grid-column: auto; }
+  .clinical-list article { grid-template-columns: 40px 1fr; }
+  .clinical-list select { grid-column: 2; width: fit-content; }
   .record-form-panel .wide { grid-column: auto; }
   .queue-admin-grid article { grid-template-columns: 48px 1fr; }
   .queue-admin-grid label, .queue-admin-grid select, .queue-admin-grid button { grid-column: span 1; }

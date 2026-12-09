@@ -85,6 +85,45 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL
   );
+
+  CREATE TABLE IF NOT EXISTS doctor_schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    doctor_id INTEGER NOT NULL,
+    department TEXT NOT NULL,
+    schedule_date TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'available',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (doctor_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS visit_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL,
+    doctor_id INTEGER NOT NULL,
+    appointment_id INTEGER,
+    diagnosis TEXT NOT NULL,
+    note TEXT NOT NULL,
+    follow_up_date TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (patient_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (doctor_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE SET NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS prescriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL,
+    doctor_id INTEGER NOT NULL,
+    medication TEXT NOT NULL,
+    dosage TEXT NOT NULL,
+    instructions TEXT,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (patient_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (doctor_id) REFERENCES users(id) ON DELETE CASCADE
+  );
 `);
 
 const ensureColumn = (table, column, definition) => {
@@ -229,5 +268,22 @@ const ensureStaffUser = (fullName, email, password, role) => {
 
 ensureStaffUser("Hospital Administrator", "admin@ehospital.local", "admin123", "admin");
 ensureStaffUser("Dr. Meera Kapoor", "doctor@ehospital.local", "doctor123", "doctor");
+
+const doctor = db.prepare("SELECT id FROM users WHERE email = ?").get("doctor@ehospital.local");
+if (doctor) {
+  const scheduleCount = db.prepare(
+    "SELECT COUNT(*) AS count FROM doctor_schedules WHERE doctor_id = ?",
+  ).get(doctor.id).count;
+  if (scheduleCount === 0) {
+    const insertSchedule = db.prepare(`
+      INSERT INTO doctor_schedules (
+        doctor_id, department, schedule_date, start_time, end_time, status
+      )
+      VALUES (?, ?, ?, ?, ?, 'available')
+    `);
+    insertSchedule.run(doctor.id, "Cardiology", "2026-12-11", "09:00", "13:00");
+    insertSchedule.run(doctor.id, "Cardiology", "2026-12-12", "14:00", "18:00");
+  }
+}
 
 export default db;

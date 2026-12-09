@@ -1,11 +1,15 @@
 import { FormEvent, useEffect, useState } from "react";
 import {
   apiFetch,
+  apiUpload,
   AdminAppointment,
   AdminOverview,
   AdminQueueEntry,
+  DoctorSchedule,
   Notification,
   Patient,
+  Prescription,
+  VisitNote,
 } from "./api";
 import {
   Activity,
@@ -16,6 +20,9 @@ import {
   HeartPulse,
   LogOut,
   Mail,
+  NotebookPen,
+  Pill,
+  Stethoscope,
   Users,
 } from "lucide-react";
 
@@ -25,7 +32,15 @@ type Props = {
   onLogout: () => void;
 };
 
-type Tab = "overview" | "appointments" | "queue" | "records" | "notifications";
+type Tab =
+  | "overview"
+  | "appointments"
+  | "queue"
+  | "records"
+  | "schedules"
+  | "visit-notes"
+  | "prescriptions"
+  | "notifications";
 
 function AdminDashboard({ currentUser, token, onLogout }: Props) {
   const [tab, setTab] = useState<Tab>("overview");
@@ -33,6 +48,9 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
   const [appointments, setAppointments] = useState<AdminAppointment[]>([]);
   const [queue, setQueue] = useState<AdminQueueEntry[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [schedules, setSchedules] = useState<DoctorSchedule[]>([]);
+  const [visitNotes, setVisitNotes] = useState<VisitNote[]>([]);
+  const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -40,7 +58,15 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
     let active = true;
     const load = async () => {
       try {
-        const [overviewResponse, appointmentResponse, queueResponse, notificationResponse] =
+        const [
+          overviewResponse,
+          appointmentResponse,
+          queueResponse,
+          notificationResponse,
+          scheduleResponse,
+          visitNoteResponse,
+          prescriptionResponse,
+        ] =
           await Promise.all([
             apiFetch<{ patients: number; appointments: number; activeQueue: number; records: number; recentAudit: AdminOverview["recentAudit"] }>(
               "/admin/overview",
@@ -50,12 +76,18 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
             apiFetch<{ appointments: AdminAppointment[] }>("/admin/appointments", {}, token),
             apiFetch<{ entries: AdminQueueEntry[] }>("/admin/queue", {}, token),
             apiFetch<{ notifications: Notification[] }>("/notifications", {}, token),
+            apiFetch<{ schedules: DoctorSchedule[] }>("/admin/schedules", {}, token),
+            apiFetch<{ notes: VisitNote[] }>("/admin/visit-notes", {}, token),
+            apiFetch<{ prescriptions: Prescription[] }>("/admin/prescriptions", {}, token),
           ]);
         if (active) {
           setOverview(overviewResponse);
           setAppointments(appointmentResponse.appointments);
           setQueue(queueResponse.entries);
           setNotifications(notificationResponse.notifications);
+          setSchedules(scheduleResponse.schedules);
+          setVisitNotes(visitNoteResponse.notes);
+          setPrescriptions(prescriptionResponse.prescriptions);
         }
       } catch (error) {
         if (active) setNotice(error instanceof Error ? error.message : "Unable to load dashboard.");
@@ -109,7 +141,7 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
     const form = event.currentTarget;
     const formData = new FormData(form);
     try {
-      await apiFetch("/admin/medical-records", {
+      const result = await apiFetch<{ recordId: number }>("/admin/medical-records", {
         method: "POST",
         body: JSON.stringify({
           patientEmail: formData.get("patientEmail"),
@@ -120,10 +152,124 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
           summary: formData.get("summary"),
         }),
       }, token);
+      const file = formData.get("file");
+      if (file instanceof File && file.size > 0) {
+        const uploadData = new FormData();
+        uploadData.set("file", file);
+        await apiUpload(`/medical-records/${result.recordId}/file`, uploadData, token);
+      }
       setNotice("Medical record created.");
       form.reset();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to create record.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createSchedule = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    try {
+      await apiFetch("/admin/schedules", {
+        method: "POST",
+        body: JSON.stringify({
+          department: formData.get("department"),
+          scheduleDate: formData.get("scheduleDate"),
+          startTime: formData.get("startTime"),
+          endTime: formData.get("endTime"),
+          ...(currentUser.role === "admin" ? { doctorEmail: formData.get("doctorEmail") } : {}),
+        }),
+      }, token);
+      setNotice("Doctor schedule created.");
+      form.reset();
+      const scheduleResponse = await apiFetch<{ schedules: DoctorSchedule[] }>(
+        "/admin/schedules",
+        {},
+        token,
+      );
+      setSchedules(scheduleResponse.schedules);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to create schedule.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createVisitNote = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    try {
+      await apiFetch("/admin/visit-notes", {
+        method: "POST",
+        body: JSON.stringify({
+          patientEmail: formData.get("patientEmail"),
+          appointmentId: formData.get("appointmentId") || undefined,
+          diagnosis: formData.get("diagnosis"),
+          note: formData.get("note"),
+          followUpDate: formData.get("followUpDate") || undefined,
+          ...(currentUser.role === "admin" ? { doctorEmail: formData.get("doctorEmail") } : {}),
+        }),
+      }, token);
+      setNotice("Visit note created.");
+      form.reset();
+      const noteResponse = await apiFetch<{ notes: VisitNote[] }>("/admin/visit-notes", {}, token);
+      setVisitNotes(noteResponse.notes);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to create visit note.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateSchedule = async (id: number, status: string) => {
+    setBusy(true);
+    try {
+      await apiFetch(`/admin/schedules/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      }, token);
+      setSchedules((items) =>
+        items.map((item) => item.id === id ? { ...item, status } : item),
+      );
+      setNotice("Schedule updated.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to update schedule.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createPrescription = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    try {
+      await apiFetch("/admin/prescriptions", {
+        method: "POST",
+        body: JSON.stringify({
+          patientEmail: formData.get("patientEmail"),
+          medication: formData.get("medication"),
+          dosage: formData.get("dosage"),
+          instructions: formData.get("instructions"),
+          ...(currentUser.role === "admin" ? { doctorEmail: formData.get("doctorEmail") } : {}),
+        }),
+      }, token);
+      setNotice("Prescription created.");
+      form.reset();
+      const prescriptionResponse = await apiFetch<{ prescriptions: Prescription[] }>(
+        "/admin/prescriptions",
+        {},
+        token,
+      );
+      setPrescriptions(prescriptionResponse.prescriptions);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to create prescription.");
     } finally {
       setBusy(false);
     }
@@ -134,6 +280,9 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
     { id: "appointments", label: "Appointments", icon: CalendarDays },
     { id: "queue", label: "Queue", icon: ClipboardList },
     { id: "records", label: "Medical records", icon: FilePlus2 },
+    { id: "schedules", label: "Doctor schedule", icon: Stethoscope },
+    { id: "visit-notes", label: "Visit notes", icon: NotebookPen },
+    { id: "prescriptions", label: "Prescriptions", icon: Pill },
     { id: "notifications", label: "Notifications", icon: Mail },
   ];
 
@@ -244,10 +393,110 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
               <label>Record type<select name="recordType"><option>report</option><option>prescription</option><option>visit-summary</option></select></label>
               <label>Record date<input name="recordDate" type="date" required /></label>
               <label>Doctor<input name="doctor" required /></label>
+              <label>Attach report (PDF/JPG/PNG)<input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" /></label>
               <label className="wide">Summary<textarea name="summary" rows={4} /></label>
               <button className="primary-button" disabled={busy}>Create record</button>
             </form>
           </section>
+        )}
+
+        {tab === "schedules" && (
+          <>
+            <section className="admin-panel clinical-form">
+              <h2>Create doctor schedule</h2>
+              <form onSubmit={createSchedule}>
+                {currentUser.role === "admin" && (
+                  <label>Doctor email<input name="doctorEmail" type="email" required /></label>
+                )}
+                <label>Department<input name="department" required /></label>
+                <label>Date<input name="scheduleDate" type="date" required /></label>
+                <label>Start time<input name="startTime" type="time" required /></label>
+                <label>End time<input name="endTime" type="time" required /></label>
+                <button className="primary-button" disabled={busy}>Create schedule</button>
+              </form>
+            </section>
+            <section className="admin-panel clinical-list">
+              <h2>Scheduled sessions</h2>
+              {schedules.map((item) => (
+                <article key={item.id}>
+                  <span><Stethoscope /></span>
+                  <div>
+                    <strong>{item.doctorName} · {item.department}</strong>
+                    <small>{new Date(`${item.scheduleDate}T00:00:00`).toLocaleDateString("en-IN")} · {item.startTime}–{item.endTime}</small>
+                  </div>
+                  <select value={item.status} onChange={(event) => updateSchedule(item.id, event.target.value)} disabled={busy}>
+                    <option>available</option><option>unavailable</option><option>completed</option>
+                  </select>
+                </article>
+              ))}
+              {schedules.length === 0 && <p>No schedules yet.</p>}
+            </section>
+          </>
+        )}
+
+        {tab === "visit-notes" && (
+          <>
+            <section className="admin-panel clinical-form">
+              <h2>Add visit note</h2>
+              <form onSubmit={createVisitNote}>
+                {currentUser.role === "admin" && (
+                  <label>Doctor email<input name="doctorEmail" type="email" required /></label>
+                )}
+                <label>Patient email<input name="patientEmail" type="email" required /></label>
+                <label>Appointment ID (optional)<input name="appointmentId" type="number" min="1" /></label>
+                <label>Diagnosis<input name="diagnosis" required /></label>
+                <label>Follow-up date<input name="followUpDate" type="date" /></label>
+                <label className="wide">Clinical note<textarea name="note" rows={4} required /></label>
+                <button className="primary-button" disabled={busy}>Save visit note</button>
+              </form>
+            </section>
+            <section className="admin-panel clinical-list">
+              <h2>Clinical visit notes</h2>
+              {visitNotes.map((item) => (
+                <article key={item.id}>
+                  <span><NotebookPen /></span>
+                  <div>
+                    <strong>{item.patientName} · {item.diagnosis}</strong>
+                    <p>{item.note}</p>
+                    <small>{item.doctorName} · {new Date(item.createdAt).toLocaleString("en-IN")}</small>
+                  </div>
+                </article>
+              ))}
+              {visitNotes.length === 0 && <p>No visit notes yet.</p>}
+            </section>
+          </>
+        )}
+
+        {tab === "prescriptions" && (
+          <>
+            <section className="admin-panel clinical-form">
+              <h2>Create prescription</h2>
+              <form onSubmit={createPrescription}>
+                {currentUser.role === "admin" && (
+                  <label>Doctor email<input name="doctorEmail" type="email" required /></label>
+                )}
+                <label>Patient email<input name="patientEmail" type="email" required /></label>
+                <label>Medication<input name="medication" required /></label>
+                <label>Dosage<input name="dosage" required /></label>
+                <label className="wide">Instructions<textarea name="instructions" rows={3} /></label>
+                <button className="primary-button" disabled={busy}>Create prescription</button>
+              </form>
+            </section>
+            <section className="admin-panel clinical-list">
+              <h2>Prescriptions</h2>
+              {prescriptions.map((item) => (
+                <article key={item.id}>
+                  <span><Pill /></span>
+                  <div>
+                    <strong>{item.medication} · {item.dosage}</strong>
+                    <p>{item.instructions || "No additional instructions."}</p>
+                    <small>{item.patientName} · {item.doctorName} · {item.status}</small>
+                  </div>
+                </article>
+              ))}
+              {prescriptions.length === 0 && <p>No prescriptions yet.</p>}
+            </section>
+          </>
         )}
 
         {tab === "notifications" && (
