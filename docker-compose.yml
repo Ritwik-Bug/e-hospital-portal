@@ -1,0 +1,23 @@
+services:
+  ehospital:
+    build: .
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      JWT_SECRET: ${JWT_SECRET:-change-this-production-secret}
+      DB_PATH: /app/data/ehospital.db
+    volumes:
+      - ehospital-data:/app/data
+      - ehospital-uploads:/app/uploads
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  ehospital-data:
+  ehospital-uploads:
