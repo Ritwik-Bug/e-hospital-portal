@@ -30,6 +30,27 @@ import {
 
 type AuthMode = "login" | "signup" | "forgot" | "reset";
 
+const demoAccounts = [
+  {
+    role: "Patient",
+    description: "Appointments, queue and medical records",
+    email: "demo@ehospital.local",
+    password: "demo123",
+  },
+  {
+    role: "Doctor",
+    description: "Schedules, visits and prescriptions",
+    email: "doctor@ehospital.local",
+    password: "doctor123",
+  },
+  {
+    role: "Administrator / Staff",
+    description: "Hospital management and operations",
+    email: "admin@ehospital.local",
+    password: "admin123",
+  },
+];
+
 const services = [
   {
     icon: CalendarDays,
@@ -254,6 +275,36 @@ function App() {
       );
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Authentication failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleDemoLogin = async (email: string, password: string) => {
+    setAuthBusy(true);
+    try {
+      const result = await apiFetch<{ token: string; user: Patient }>(
+        "/auth/login",
+        {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        },
+      );
+      localStorage.setItem("ehospital_token", result.token);
+      setToken(result.token);
+      setCurrentUser(result.user);
+      setAuthOpen(false);
+      setNotice(
+        `Logged in as ${
+          result.user.role === "patient"
+            ? "Patient"
+            : result.user.role === "doctor"
+              ? "Doctor"
+              : "Administrator / Staff"
+        }.`,
+      );
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Demo login failed.");
     } finally {
       setAuthBusy(false);
     }
@@ -681,6 +732,35 @@ function App() {
                         : "Update password"} <ArrowRight />
               </button>
             </form>
+            {authMode === "login" && (
+              <div className="demo-account-section">
+                <div className="demo-account-heading">
+                  <span>Demo accounts</span>
+                  <small>One-click access to each interface</small>
+                </div>
+                <div className="demo-account-grid">
+                  {demoAccounts.map((account) => (
+                    <button
+                      type="button"
+                      className="demo-account"
+                      onClick={() => handleDemoLogin(account.email, account.password)}
+                      disabled={authBusy}
+                      key={account.role}
+                    >
+                      <span className={`demo-role role-${account.role.split(" ")[0].toLowerCase()}`}>
+                        {account.role === "Patient" ? <UserRound /> : account.role === "Doctor" ? <Stethoscope /> : <ShieldCheck />}
+                      </span>
+                      <span>
+                        <strong>{account.role} demo</strong>
+                        <small>{account.description}</small>
+                        <em>{account.email} · {account.password}</em>
+                      </span>
+                      <ArrowRight />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="auth-switch">
               {authMode === "login" ? "New to E-Hospital?" : authMode === "forgot" ? "Remembered your password?" : "Already have an account?"}
               <button onClick={() => setAuthMode(authMode === "login" ? "signup" : "login")}>

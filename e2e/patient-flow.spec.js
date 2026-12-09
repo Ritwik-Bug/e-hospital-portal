@@ -3,13 +3,11 @@ import { expect, test } from "@playwright/test";
 test("patient logs in and books an appointment", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Log in" }).click();
-  await page.getByPlaceholder("you@example.com").fill("demo@ehospital.local");
-  await page.getByPlaceholder("Minimum 6 characters").fill("demo123");
-  await page.getByRole("button", { name: "Log in securely" }).click();
+  await page.getByRole("button", { name: /Patient demo/ }).click();
 
   await expect(page.getByRole("button", { name: "Rohan" })).toBeVisible();
-  await expect(page.getByText("Welcome back to E-Hospital.")).toBeVisible();
-  await expect(page.getByText("Welcome back to E-Hospital.")).toBeHidden({ timeout: 6000 });
+  await expect(page.getByText("Logged in as Patient.")).toBeVisible();
+  await expect(page.getByText("Logged in as Patient.")).toBeHidden({ timeout: 6000 });
 
   await page.getByRole("button", { name: "Access my records" }).click();
   await expect(page.getByRole("heading", { name: "Your records" })).toBeVisible();

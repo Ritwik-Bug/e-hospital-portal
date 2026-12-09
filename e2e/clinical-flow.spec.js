@@ -3,9 +3,7 @@ import { expect, test } from "@playwright/test";
 test("doctor creates a schedule and visit note", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Log in" }).click();
-  await page.getByPlaceholder("you@example.com").fill("doctor@ehospital.local");
-  await page.getByPlaceholder("Minimum 6 characters").fill("doctor123");
-  await page.getByRole("button", { name: "Log in securely" }).click();
+  await page.getByRole("button", { name: /Doctor demo/ }).click();
 
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 
