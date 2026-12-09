@@ -135,5 +135,32 @@ describe("administrative management flow", () => {
       );
       expect(patient.body.user.role).toBe("patient");
     });
+
+    describe("hospital analytics", () => {
+      it("returns status, department, queue and clinical metrics", async () => {
+        const admin = await request(app)
+          .post("/api/auth/login")
+          .send({ email: "admin@ehospital.local", password: "admin123" })
+          .expect(200);
+
+        const analytics = await request(app)
+          .get("/api/admin/analytics")
+          .set("Authorization", `Bearer ${admin.body.token}`)
+          .expect(200);
+
+        expect(analytics.body.appointmentsByStatus).toBeInstanceOf(Array);
+        expect(analytics.body.appointmentsByDepartment).toBeInstanceOf(Array);
+        expect(analytics.body.queue).toEqual(
+          expect.objectContaining({ total: expect.any(Number) }),
+        );
+        expect(analytics.body.clinical).toEqual(
+          expect.objectContaining({
+            prescriptions: expect.any(Number),
+            visitNotes: expect.any(Number),
+            records: expect.any(Number),
+          }),
+        );
+      });
+    });
   });
 });

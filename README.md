@@ -5,11 +5,16 @@ Full-stack React and Express hospital portal with SQLite persistence.
 ## Features
 
 - Responsive patient portal
+- Patient dashboard with appointment history, rescheduling, prescriptions,
+  visit notes, records and notifications
 - Registration, login, email verification and password reset
 - JWT-protected patient appointments
 - Patient queue joining and live server-sent updates
 - Medical records with secure file attachments
 - Notifications/outbox
+- SMTP-ready email delivery with queued/outbox fallback
+- Hospital analytics for appointments, departments, queue wait time,
+  registrations and clinical activity
 - Admin and doctor dashboard
 - Appointment, queue and record management
 - Audit logs
@@ -26,7 +31,8 @@ npm run dev:full
 - Frontend: `http://localhost:5173`
 - API: `http://localhost:3001`
 
-Copy `.env.example` to `.env` and set a strong `JWT_SECRET`.
+Copy `.env.example` to `.env`, set a strong `JWT_SECRET`, and configure SMTP
+variables when real email delivery is required.
 
 ## Demo accounts
 
@@ -59,7 +65,9 @@ files are stored in named Docker volumes.
 
 - Set a long, unique `JWT_SECRET`.
 - Place the application behind HTTPS.
-- Replace the local notification outbox with SMTP/SMS delivery.
+- Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and
+  `SMTP_FROM` for real email delivery. Without SMTP settings, notifications
+  remain in the local outbox.
 - For a multi-instance production deployment, replace SQLite with a managed
   PostgreSQL database and use shared object storage for uploaded files.
 - Healthcare deployments require a formal security, privacy, audit, retention,

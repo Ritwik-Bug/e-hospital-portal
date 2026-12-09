@@ -22,6 +22,8 @@ export type MedicalRecord = {
   recordDate: string;
   doctor: string;
   summary: string | null;
+  fileName?: string | null;
+  mimeType?: string | null;
 };
 
 export type Appointment = {
@@ -29,6 +31,49 @@ export type Appointment = {
   department: string;
   appointmentDate: string;
   status: string;
+};
+
+export type PatientPrescription = {
+  id: number;
+  doctorName: string;
+  medication: string;
+  dosage: string;
+  instructions: string | null;
+  status: string;
+  createdAt: string;
+};
+
+export type PatientVisitNote = {
+  id: number;
+  doctorName: string;
+  diagnosis: string;
+  note: string;
+  followUpDate: string | null;
+  createdAt: string;
+};
+
+export type PatientNotification = {
+  id: number;
+  subject: string;
+  message: string;
+  status: string;
+  createdAt: string;
+};
+
+export type PatientDashboardData = {
+  profile: {
+    id: number;
+    fullName: string;
+    email: string;
+    role: string;
+    emailVerified: number;
+    createdAt: string;
+  };
+  appointments: Appointment[];
+  prescriptions: PatientPrescription[];
+  visitNotes: PatientVisitNote[];
+  records: MedicalRecord[];
+  notifications: PatientNotification[];
 };
 
 export type QueueResponse = {
@@ -78,6 +123,15 @@ export type Notification = {
   message: string;
   status: string;
   createdAt: string;
+};
+
+export type AnalyticsData = {
+  appointmentsByStatus: Array<{ status: string; count: number }>;
+  appointmentsByDepartment: Array<{ department: string; count: number }>;
+  recentAppointments: Array<{ date: string; count: number }>;
+  patientRegistrations: Array<{ date: string; count: number }>;
+  queue: { total: number; averageWait: number | null; completed: number };
+  clinical: { prescriptions: number; visitNotes: number; records: number };
 };
 
 export type DoctorSchedule = {

@@ -5,6 +5,7 @@ import {
   AdminAppointment,
   AdminOverview,
   AdminQueueEntry,
+  AnalyticsData,
   DoctorSchedule,
   Notification,
   Patient,
@@ -13,6 +14,7 @@ import {
 } from "./api";
 import {
   Activity,
+  BarChart3,
   CalendarDays,
   Check,
   ClipboardList,
@@ -40,6 +42,7 @@ type Tab =
   | "schedules"
   | "visit-notes"
   | "prescriptions"
+  | "analytics"
   | "notifications";
 
 function AdminDashboard({ currentUser, token, onLogout }: Props) {
@@ -51,6 +54,7 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
   const [schedules, setSchedules] = useState<DoctorSchedule[]>([]);
   const [visitNotes, setVisitNotes] = useState<VisitNote[]>([]);
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -66,6 +70,7 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
           scheduleResponse,
           visitNoteResponse,
           prescriptionResponse,
+          analyticsResponse,
         ] =
           await Promise.all([
             apiFetch<{ patients: number; appointments: number; activeQueue: number; records: number; recentAudit: AdminOverview["recentAudit"] }>(
@@ -79,6 +84,7 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
             apiFetch<{ schedules: DoctorSchedule[] }>("/admin/schedules", {}, token),
             apiFetch<{ notes: VisitNote[] }>("/admin/visit-notes", {}, token),
             apiFetch<{ prescriptions: Prescription[] }>("/admin/prescriptions", {}, token),
+            apiFetch<AnalyticsData>("/admin/analytics", {}, token),
           ]);
         if (active) {
           setOverview(overviewResponse);
@@ -88,6 +94,7 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
           setSchedules(scheduleResponse.schedules);
           setVisitNotes(visitNoteResponse.notes);
           setPrescriptions(prescriptionResponse.prescriptions);
+          setAnalytics(analyticsResponse);
         }
       } catch (error) {
         if (active) setNotice(error instanceof Error ? error.message : "Unable to load dashboard.");
@@ -283,6 +290,7 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
     { id: "schedules", label: "Doctor schedule", icon: Stethoscope },
     { id: "visit-notes", label: "Visit notes", icon: NotebookPen },
     { id: "prescriptions", label: "Prescriptions", icon: Pill },
+    { id: "analytics", label: "Analytics", icon: BarChart3 },
     { id: "notifications", label: "Notifications", icon: Mail },
   ];
 
@@ -475,6 +483,7 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
                 {currentUser.role === "admin" && (
                   <label>Doctor email<input name="doctorEmail" type="email" required /></label>
                 )}
+
                 <label>Patient email<input name="patientEmail" type="email" required /></label>
                 <label>Medication<input name="medication" required /></label>
                 <label>Dosage<input name="dosage" required /></label>
@@ -495,6 +504,68 @@ function AdminDashboard({ currentUser, token, onLogout }: Props) {
                 </article>
               ))}
               {prescriptions.length === 0 && <p>No prescriptions yet.</p>}
+            </section>
+          </>
+        )}
+
+        {tab === "analytics" && analytics && (
+          <>
+            <div className="analytics-grid">
+              <section className="admin-panel">
+                <h2>Appointments by status</h2>
+                <div className="analytics-bars">
+                  {analytics.appointmentsByStatus.map((item) => (
+                    <div key={item.status}>
+                      <span><strong>{item.status}</strong><small>{item.count}</small></span>
+                      <i style={{ width: `${Math.max(8, item.count * 12)}%` }} />
+                    </div>
+                  ))}
+                </div>
+              </section>
+              <section className="admin-panel">
+                <h2>Appointments by department</h2>
+                <div className="analytics-bars">
+                  {analytics.appointmentsByDepartment.map((item) => (
+                    <div key={item.department}>
+                      <span><strong>{item.department}</strong><small>{item.count}</small></span>
+                      <i style={{ width: `${Math.max(8, item.count * 12)}%` }} />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+            <div className="analytics-summary">
+              <article><span><CalendarDays /></span><div><small>Average queue wait</small><strong>{analytics.queue.averageWait ?? 0} min</strong></div></article>
+              <article><span><ClipboardList /></span><div><small>Queue entries</small><strong>{analytics.queue.total}</strong></div></article>
+              <article><span><Pill /></span><div><small>Prescriptions</small><strong>{analytics.clinical.prescriptions}</strong></div></article>
+              <article><span><NotebookPen /></span><div><small>Visit notes</small><strong>{analytics.clinical.visitNotes}</strong></div></article>
+              <article><span><FilePlus2 /></span><div><small>Medical records</small><strong>{analytics.clinical.records}</strong></div></article>
+            </div>
+            <section className="admin-panel">
+              <h2>Appointments in the last 30 days</h2>
+              <div className="analytics-timeline">
+                {analytics.recentAppointments.map((item) => (
+                  <div key={item.date}>
+                    <span>{item.date.slice(5)}</span>
+                    <i style={{ height: `${Math.max(10, item.count * 18)}px` }} />
+                    <small>{item.count}</small>
+                  </div>
+                ))}
+                {analytics.recentAppointments.length === 0 && <p>No appointment activity in this period.</p>}
+              </div>
+            </section>
+            <section className="admin-panel">
+              <h2>Patient registrations in the last 30 days</h2>
+              <div className="analytics-timeline">
+                {analytics.patientRegistrations.map((item) => (
+                  <div key={item.date}>
+                    <span>{item.date.slice(5)}</span>
+                    <i style={{ height: `${Math.max(10, item.count * 18)}px` }} />
+                    <small>{item.count}</small>
+                  </div>
+                ))}
+                {analytics.patientRegistrations.length === 0 && <p>No registrations in this period.</p>}
+              </div>
             </section>
           </>
         )}

@@ -319,6 +319,23 @@ footer { padding: 55px 0 25px; color: #76908d; background: #123f3a; }
 .clinical-list small { margin-top: 4px; color: #829995; font-size: 9px; }
 .clinical-list p { margin: 6px 0; color: #627d79; font-size: 11px; line-height: 1.55; }
 .clinical-list select { padding: 8px; border: 1px solid #dce8e6; border-radius: 7px; background: white; font-size: 10px; }
+.analytics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+.analytics-bars { display: grid; gap: 13px; }
+.analytics-bars div > span { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.analytics-bars strong { font-size: 11px; text-transform: capitalize; }
+.analytics-bars small { color: #748f8b; font-size: 10px; }
+.analytics-bars i { display: block; min-width: 8px; height: 8px; border-radius: 10px; background: linear-gradient(90deg, #087f72, #72cdb9); }
+.analytics-summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 20px; }
+.analytics-summary article { display: flex; align-items: center; gap: 10px; padding: 15px; border: 1px solid #ddeae7; border-radius: 11px; background: white; }
+.analytics-summary article > span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: var(--teal); background: #e3f5ef; }
+.analytics-summary svg { width: 17px; }
+.analytics-summary small, .analytics-summary strong { display: block; }
+.analytics-summary small { color: #748f8b; font-size: 9px; }
+.analytics-summary strong { margin-top: 3px; font: 800 18px "Manrope", sans-serif; }
+.analytics-timeline { display: flex; align-items: flex-end; gap: 8px; min-height: 105px; overflow-x: auto; padding-top: 10px; }
+.analytics-timeline div { display: grid; justify-items: center; gap: 5px; min-width: 28px; }
+.analytics-timeline i { display: block; width: 15px; min-height: 10px; border-radius: 4px 4px 2px 2px; background: #087f72; }
+.analytics-timeline span, .analytics-timeline small { color: #748f8b; font-size: 8px; }
 .notification-list { display: grid; }
 .notification-list article { display: grid; grid-template-columns: 38px 1fr auto; gap: 12px; padding: 14px 0; border-top: 1px solid #edf3f2; }
 .notification-list article > span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; color: var(--teal); background: #e3f5ef; }
@@ -328,6 +345,71 @@ footer { padding: 55px 0 25px; color: #76908d; background: #123f3a; }
 .notification-list small, .notification-list time { color: #829995; font-size: 9px; }
 .admin-toast { position: fixed; right: 25px; bottom: 25px; display: flex; align-items: center; gap: 8px; padding: 13px 16px; border-radius: 9px; color: white; background: #123f3a; box-shadow: 0 15px 35px rgba(0,0,0,.16); font-size: 12px; }
 .admin-toast svg { width: 17px; color: #75d8bd; }
+
+.patient-shell { min-height: 100vh; display: grid; grid-template-columns: 245px 1fr; background: #f4f8f7; }
+.patient-sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 27px 18px; color: white; background: #123f3a; }
+.patient-brand { display: flex; align-items: center; gap: 9px; padding: 0 10px 25px; font: 800 19px "Manrope", sans-serif; }
+.patient-brand svg { width: 31px; height: 31px; padding: 6px; border-radius: 9px; background: #0a897a; }
+.patient-profile { display: grid; grid-template-columns: 38px 1fr; gap: 10px; align-items: center; margin-bottom: 22px; padding: 14px 10px; border-radius: 10px; background: rgba(255,255,255,.08); }
+.patient-profile > span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #0a897a; font-weight: 800; }
+.patient-profile strong, .patient-profile small { display: block; }
+.patient-profile strong { font-size: 11px; }
+.patient-profile small { color: #9fb5b2; font-size: 9px; }
+.patient-sidebar nav { display: grid; gap: 6px; }
+.patient-sidebar nav button, .patient-logout { display: flex; align-items: center; gap: 11px; padding: 12px 13px; border: 0; border-radius: 8px; color: #a9bfbc; background: transparent; text-align: left; font-size: 13px; font-weight: 600; }
+.patient-sidebar nav button svg, .patient-logout svg { width: 18px; }
+.patient-sidebar nav button:hover, .patient-sidebar nav button.active { color: white; background: rgba(255,255,255,.1); }
+.patient-logout { margin-top: auto; color: #e0b5ae; }
+.patient-main { position: relative; min-width: 0; padding: 33px 42px 55px; }
+.patient-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 28px; }
+.patient-header small { color: var(--teal); font-size: 10px; font-weight: 800; letter-spacing: 1.4px; }
+.patient-header h1 { margin: 4px 0 0; font: 800 28px "Manrope", sans-serif; }
+.patient-header > span { display: flex; align-items: center; gap: 6px; padding: 8px 11px; border-radius: 30px; font-size: 10px; font-weight: 800; }
+.patient-header > span svg { width: 14px; }
+.patient-header .verified { color: #168569; background: #dff5ed; }
+.patient-header .unverified { color: #b7614e; background: #ffebe7; }
+.patient-welcome { display: flex; justify-content: space-between; align-items: center; padding: 28px; border-radius: 15px; color: white; background: linear-gradient(115deg, #087f72, #075e57); }
+.patient-welcome span { color: #bee4de; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.patient-welcome h2 { margin: 7px 0 6px; font: 800 27px "Manrope", sans-serif; }
+.patient-welcome p { margin: 0; color: #d5ece8; font-size: 12px; }
+.patient-welcome > svg { width: 54px; height: 54px; padding: 13px; border-radius: 50%; background: rgba(255,255,255,.13); }
+.patient-stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin: 20px 0; }
+.patient-stat-grid article { display: flex; align-items: center; gap: 12px; padding: 18px; border: 1px solid #ddeae7; border-radius: 12px; background: white; }
+.patient-stat-grid article > svg { width: 24px; color: var(--teal); }
+.patient-stat-grid small, .patient-stat-grid strong { display: block; }
+.patient-stat-grid small { color: #758f8b; font-size: 10px; }
+.patient-stat-grid strong { margin-top: 3px; font: 800 22px "Manrope", sans-serif; }
+.patient-overview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.patient-panel { padding: 25px; border: 1px solid #ddeae7; border-radius: 13px; background: white; }
+.patient-panel h2 { margin: 0 0 18px; font: 800 17px "Manrope", sans-serif; }
+.upcoming-card, .latest-prescription { display: flex; align-items: center; gap: 13px; padding: 16px; border-radius: 10px; background: #f3faf7; }
+.upcoming-card > svg, .latest-prescription > svg { width: 38px; height: 38px; padding: 9px; border-radius: 9px; color: var(--teal); background: #dff5ef; }
+.upcoming-card strong, .upcoming-card small, .latest-prescription strong, .latest-prescription small { display: block; }
+.upcoming-card small, .latest-prescription small { margin: 4px 0 7px; color: #748f8b; font-size: 10px; }
+.patient-card-list { display: grid; gap: 10px; }
+.patient-book-form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 12px; margin-bottom: 18px; padding: 15px; border-radius: 10px; background: #f3faf7; }
+.patient-book-form label { display: grid; gap: 6px; color: #587570; font-size: 10px; font-weight: 700; }
+.patient-book-form select, .patient-book-form input { padding: 9px; border: 1px solid #dce8e6; border-radius: 7px; background: white; }
+.patient-book-form button { padding: 10px 13px; border: 0; border-radius: 7px; color: white; background: var(--teal); font-size: 10px; font-weight: 700; }
+.patient-card-list article { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px; padding: 15px; border: 1px solid #e3ecea; border-radius: 10px; }
+.patient-card-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; color: var(--teal); background: #e3f5ef; }
+.patient-card-icon svg { width: 19px; }
+.patient-card-list strong, .patient-card-list small { display: block; }
+.patient-card-list strong { font-size: 12px; }
+.patient-card-list p { margin: 5px 0; color: #627d79; font-size: 11px; line-height: 1.55; }
+.patient-card-list small { color: #829995; font-size: 9px; }
+.appointment-actions { display: grid; gap: 7px; }
+.appointment-actions form { display: flex; gap: 5px; }
+.appointment-actions input { width: 125px; padding: 7px; border: 1px solid #dce8e6; border-radius: 6px; font-size: 9px; }
+.appointment-actions button, .download-button { display: flex; align-items: center; gap: 5px; padding: 8px 10px; border: 0; border-radius: 6px; color: white; background: var(--teal); font-size: 9px; font-weight: 700; }
+.appointment-actions button:last-child { width: fit-content; color: #bd674f; background: #ffebe7; }
+.download-button { color: var(--teal); background: #e3f5ef; }
+.download-button svg { width: 14px; }
+.patient-toast { position: fixed; right: 25px; bottom: 25px; display: flex; align-items: center; gap: 8px; padding: 13px 16px; border-radius: 9px; color: white; background: #123f3a; box-shadow: 0 15px 35px rgba(0,0,0,.16); font-size: 12px; }
+.patient-toast svg { width: 17px; color: #75d8bd; }
+.dashboard-loading { min-height: 100vh; display: grid; place-content: center; justify-items: center; color: var(--teal); }
+.dashboard-loading svg { width: 48px; height: 48px; }
+.dashboard-loading p { color: var(--muted); font-size: 13px; }
 
 @media (max-width: 900px) {
   .nav-links { position: absolute; top: 76px; left: 0; right: 0; display: none; flex-direction: column; gap: 0; padding: 12px 20px 20px; background: white; border-bottom: 1px solid var(--line); box-shadow: 0 12px 25px rgba(0,0,0,.07); }
@@ -343,13 +425,23 @@ footer { padding: 55px 0 25px; color: #76908d; background: #123f3a; }
   .footer-grid { grid-template-columns: 1.4fr 1fr 1fr; }
   .footer-grid > div:last-child { display: none; }
   .admin-shell { grid-template-columns: 78px 1fr; }
+  .patient-shell { grid-template-columns: 78px 1fr; }
   .admin-sidebar { padding: 20px 10px; }
   .admin-brand { justify-content: center; padding: 0 0 25px; font-size: 0; }
   .admin-sidebar nav button { justify-content: center; padding: 12px; font-size: 0; }
   .admin-user { grid-template-columns: 34px; justify-content: center; padding: 15px 0 0; }
   .admin-user div, .admin-user button { display: none; }
   .admin-main { padding: 28px 25px; }
+  .patient-main { padding: 28px 25px; }
+  .patient-sidebar { padding: 20px 10px; }
+  .patient-brand { justify-content: center; padding: 0 0 25px; font-size: 0; }
+  .patient-profile { grid-template-columns: 38px; justify-content: center; padding: 14px 0; }
+  .patient-profile div { display: none; }
+  .patient-sidebar nav button, .patient-logout { justify-content: center; padding: 12px; font-size: 0; }
+  .patient-stat-grid { grid-template-columns: repeat(3, 1fr); }
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .analytics-grid { grid-template-columns: 1fr; }
+  .analytics-summary { grid-template-columns: repeat(2, 1fr); }
   .queue-admin-grid { grid-template-columns: 1fr; }
 }
 
@@ -376,12 +468,25 @@ footer { padding: 55px 0 25px; color: #76908d; background: #123f3a; }
   .records-modal-grid { grid-template-columns: 1fr; }
   .toast { left: 14px; right: 14px; bottom: 14px; }
   .admin-shell { display: block; }
+  .patient-shell { display: block; }
   .admin-sidebar { position: static; width: 100%; height: auto; padding: 12px; }
   .admin-brand { display: none; }
   .admin-sidebar nav { grid-template-columns: repeat(8, minmax(48px, 1fr)); overflow-x: auto; }
   .admin-sidebar nav button { padding: 10px 5px; }
   .admin-user { display: none; }
   .admin-main { padding: 22px 14px 40px; }
+  .patient-main { padding: 22px 14px 40px; }
+  .patient-sidebar { position: static; width: 100%; height: auto; padding: 12px; }
+  .patient-brand, .patient-profile { display: none; }
+  .patient-sidebar nav { grid-template-columns: repeat(6, 1fr); }
+  .patient-sidebar nav button { padding: 10px 5px; }
+  .patient-logout { display: none; }
+  .patient-stat-grid { grid-template-columns: 1fr; }
+  .analytics-summary { grid-template-columns: 1fr 1fr; }
+  .patient-overview-grid { grid-template-columns: 1fr; }
+  .patient-book-form { grid-template-columns: 1fr; }
+  .patient-card-list article { grid-template-columns: 40px 1fr; }
+  .appointment-actions, .download-button { grid-column: 2; width: fit-content; }
   .admin-header { align-items: center; }
   .stat-grid { grid-template-columns: 1fr 1fr; }
   .stat-grid article { padding: 14px; }

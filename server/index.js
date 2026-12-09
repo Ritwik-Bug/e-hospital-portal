@@ -7,6 +7,7 @@ import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import jwt from "jsonwebtoken";
 import multer from "multer";
+import nodemailer from "nodemailer";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -92,11 +93,47 @@ const logAudit = (actorId, action, entityType, entityId, details = "") => {
   `).run(actorId || null, action, entityType || null, entityId || null, details);
 };
 
-const notify = (userId, channel, subject, message) => {
-  db.prepare(`
+const mailTransport = process.env.SMTP_HOST
+  ? nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT || 587),
+      secure: process.env.SMTP_SECURE === "true",
+      auth: process.env.SMTP_USER
+        ? {
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_PASSWORD,
+          }
+        : undefined,
+    })
+  : null;
+
+const notify = async (userId, channel, subject, message) => {
+  const result = db.prepare(`
     INSERT INTO notifications (user_id, channel, subject, message, status)
     VALUES (?, ?, ?, ?, 'queued')
   `).run(userId || null, channel, subject, message);
+  const notificationId = Number(result.lastInsertRowid);
+
+  if (!mailTransport || channel !== "email" || !userId) {
+    return;
+  }
+
+  const user = db.prepare("SELECT email FROM users WHERE id = ?").get(userId);
+  if (!user) return;
+
+  try {
+    await mailTransport.sendMail({
+      from: process.env.SMTP_FROM || "E-Hospital <no-reply@ehospital.local>",
+      to: user.email,
+      subject,
+      text: message,
+    });
+    db.prepare("UPDATE notifications SET status = 'sent' WHERE id = ?").run(notificationId);
+  } catch (error) {
+    db.prepare(`
+      UPDATE notifications SET status = 'failed', delivery_error = ? WHERE id = ?
+    `).run(error instanceof Error ? error.message : "Email delivery failed", notificationId);
+  }
 };
 
 const optionalAuth = (request, _response, next) => {
@@ -284,6 +321,62 @@ app.get("/api/appointments", requireAuth, (request, response) => {
   response.json({ appointments });
 });
 
+app.patch("/api/appointments/:id", requireAuth, (request, response) => {
+  const appointment = db.prepare(`
+    SELECT id, user_id AS userId, department, appointment_date AS appointmentDate, status
+    FROM appointments WHERE id = ?
+  `).get(request.params.id);
+
+  if (!appointment || appointment.userId !== request.userId) {
+    response.status(404).json({ error: "Appointment not found." });
+    return;
+  }
+  if (["completed", "cancelled"].includes(appointment.status)) {
+    response.status(400).json({ error: "This appointment cannot be changed." });
+    return;
+  }
+
+  const requestedStatus = String(request.body.status || "").trim();
+  const appointmentDate = String(request.body.appointmentDate || "").trim();
+  if (requestedStatus === "cancelled") {
+    db.prepare("UPDATE appointments SET status = 'cancelled' WHERE id = ?").run(appointment.id);
+    notify(
+      request.userId,
+      "email",
+      "Appointment cancelled",
+      `Your ${appointment.department} appointment has been cancelled.`,
+    );
+    logAudit(request.userId, "cancel-appointment", "appointment", appointment.id, appointment.department);
+    response.json({ message: "Appointment cancelled." });
+    return;
+  }
+
+  if (!appointmentDate || Number.isNaN(new Date(`${appointmentDate}T00:00:00`).getTime())) {
+    response.status(400).json({ error: "A valid appointment date is required." });
+    return;
+  }
+
+  db.prepare(`
+    UPDATE appointments
+    SET appointment_date = ?, status = 'requested'
+    WHERE id = ?
+  `).run(appointmentDate, appointment.id);
+  notify(
+    request.userId,
+    "email",
+    "Appointment rescheduled",
+    `Your ${appointment.department} appointment has been moved to ${appointmentDate}.`,
+  );
+  logAudit(
+    request.userId,
+    "reschedule-appointment",
+    "appointment",
+    appointment.id,
+    `${appointment.appointmentDate}->${appointmentDate}`,
+  );
+  response.json({ message: "Appointment rescheduled." });
+});
+
 app.post("/api/appointments", requireAuth, (request, response) => {
   const department = String(request.body.department || "").trim();
   const appointmentDate = String(request.body.appointmentDate || "").trim();
@@ -369,12 +462,81 @@ app.post("/api/queue/join", requireAuth, (request, response) => {
 app.get("/api/medical-records", requireAuth, (request, response) => {
   const records = db.prepare(`
     SELECT id, title, record_type AS recordType, record_date AS recordDate,
-      doctor, summary
+      doctor, summary, file_name AS fileName, mime_type AS mimeType
     FROM medical_records
     WHERE user_id = ?
     ORDER BY record_date DESC
   `).all(request.userId);
   response.json({ records });
+});
+
+app.get("/api/prescriptions", requireAuth, (request, response) => {
+  const prescriptions = db.prepare(`
+    SELECT p.id, d.full_name AS doctorName, p.medication, p.dosage,
+      p.instructions, p.status, p.created_at AS createdAt
+    FROM prescriptions p
+    JOIN users d ON d.id = p.doctor_id
+    WHERE p.patient_id = ?
+    ORDER BY p.created_at DESC
+  `).all(request.userId);
+  response.json({ prescriptions });
+});
+
+app.get("/api/visit-notes", requireAuth, (request, response) => {
+  const notes = db.prepare(`
+    SELECT v.id, d.full_name AS doctorName, v.diagnosis, v.note,
+      v.follow_up_date AS followUpDate, v.created_at AS createdAt
+    FROM visit_notes v
+    JOIN users d ON d.id = v.doctor_id
+    WHERE v.patient_id = ?
+    ORDER BY v.created_at DESC
+  `).all(request.userId);
+  response.json({ notes });
+});
+
+app.get("/api/patient/dashboard", requireAuth, (request, response) => {
+  const profile = db.prepare(`
+    SELECT id, full_name AS fullName, email, role, email_verified AS emailVerified,
+      created_at AS createdAt
+    FROM users WHERE id = ?
+  `).get(request.userId);
+  const appointments = db.prepare(`
+    SELECT id, department, appointment_date AS appointmentDate, status, created_at AS createdAt
+    FROM appointments WHERE user_id = ?
+    ORDER BY appointment_date DESC, id DESC
+  `).all(request.userId);
+  const prescriptions = db.prepare(`
+    SELECT p.id, d.full_name AS doctorName, p.medication, p.dosage,
+      p.instructions, p.status, p.created_at AS createdAt
+    FROM prescriptions p
+    JOIN users d ON d.id = p.doctor_id
+    WHERE p.patient_id = ?
+    ORDER BY p.created_at DESC
+  `).all(request.userId);
+  const visitNotes = db.prepare(`
+    SELECT v.id, d.full_name AS doctorName, v.diagnosis, v.note,
+      v.follow_up_date AS followUpDate, v.created_at AS createdAt
+    FROM visit_notes v
+    JOIN users d ON d.id = v.doctor_id
+    WHERE v.patient_id = ?
+    ORDER BY v.created_at DESC
+  `).all(request.userId);
+  const records = db.prepare(`
+    SELECT id, title, record_type AS recordType, record_date AS recordDate,
+      doctor, summary, file_name AS fileName, mime_type AS mimeType
+    FROM medical_records
+    WHERE user_id = ?
+    ORDER BY record_date DESC
+  `).all(request.userId);
+  const notifications = db.prepare(`
+    SELECT id, subject, message, status, created_at AS createdAt
+    FROM notifications
+    WHERE user_id = ?
+    ORDER BY id DESC
+    LIMIT 12
+  `).all(request.userId);
+
+  response.json({ profile, appointments, prescriptions, visitNotes, records, notifications });
 });
 
 app.get("/api/notifications", requireAuth, (request, response) => {
@@ -448,6 +610,61 @@ app.get(
         ORDER BY id DESC
         LIMIT 8
       `).all(),
+    });
+  },
+);
+
+app.get(
+  "/api/admin/analytics",
+  requireAuth,
+  requireRole("admin", "doctor"),
+  (_request, response) => {
+    const appointmentsByStatus = db.prepare(`
+      SELECT status, COUNT(*) AS count
+      FROM appointments
+      GROUP BY status
+      ORDER BY count DESC
+    `).all();
+    const appointmentsByDepartment = db.prepare(`
+      SELECT department, COUNT(*) AS count
+      FROM appointments
+      GROUP BY department
+      ORDER BY count DESC
+    `).all();
+    const recentAppointments = db.prepare(`
+      SELECT appointment_date AS date, COUNT(*) AS count
+      FROM appointments
+      WHERE appointment_date >= date('now', '-30 days')
+      GROUP BY appointment_date
+      ORDER BY appointment_date
+    `).all();
+    const patientRegistrations = db.prepare(`
+      SELECT substr(created_at, 1, 10) AS date, COUNT(*) AS count
+      FROM users
+      WHERE role = 'patient' AND created_at >= datetime('now', '-30 days')
+      GROUP BY substr(created_at, 1, 10)
+      ORDER BY date
+    `).all();
+    const queue = db.prepare(`
+      SELECT
+        COUNT(*) AS total,
+        ROUND(AVG(wait_minutes), 1) AS averageWait,
+        SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed
+      FROM queue_entries
+    `).get();
+    const clinical = {
+      prescriptions: db.prepare("SELECT COUNT(*) AS count FROM prescriptions").get().count,
+      visitNotes: db.prepare("SELECT COUNT(*) AS count FROM visit_notes").get().count,
+      records: db.prepare("SELECT COUNT(*) AS count FROM medical_records").get().count,
+    };
+
+    response.json({
+      appointmentsByStatus,
+      appointmentsByDepartment,
+      recentAppointments,
+      patientRegistrations,
+      queue,
+      clinical,
     });
   },
 );

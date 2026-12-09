@@ -71,6 +71,7 @@ db.exec(`
     subject TEXT NOT NULL,
     message TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'queued',
+    delivery_error TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
@@ -141,6 +142,7 @@ ensureColumn("users", "reset_expires", "TEXT");
 ensureColumn("medical_records", "file_name", "TEXT");
 ensureColumn("medical_records", "file_path", "TEXT");
 ensureColumn("medical_records", "mime_type", "TEXT");
+ensureColumn("notifications", "delivery_error", "TEXT");
 
 const demoEmail = "demo@ehospital.local";
 let demoUser = db.prepare("SELECT id FROM users WHERE email = ?").get(demoEmail);

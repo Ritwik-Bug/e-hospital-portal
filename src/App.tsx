@@ -7,6 +7,7 @@ import {
   QueueResponse,
 } from "./api";
 import AdminDashboard from "./AdminDashboard";
+import PatientDashboard from "./PatientDashboard";
 import {
   Activity,
   ArrowRight,
@@ -368,6 +369,17 @@ function App() {
 
   if (currentUser && currentUser.role !== "patient") {
     return <AdminDashboard currentUser={currentUser} token={token} onLogout={logout} />;
+  }
+
+  if (currentUser && currentUser.role === "patient") {
+    return (
+      <PatientDashboard
+        currentUser={currentUser}
+        token={token}
+        onLogout={logout}
+        initialNotice={notice}
+      />
+    );
   }
 
   return (
